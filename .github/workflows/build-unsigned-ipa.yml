@@ -1,0 +1,79 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'entrenador-vivo-ios.zip'
+      - '.github/workflows/build-unsigned-ipa.yml'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip iOS project
+        run: |
+          set -euo pipefail
+          mkdir -p ios-src
+          unzip -o entrenador-vivo-ios.zip -d ios-src
+          echo '--- Project contents ---'
+          find ios-src -maxdepth 4 | sort | head -n 200
+
+      - name: Build unsigned app and package IPA
+        run: |
+          set -euo pipefail
+          cd ios-src
+          PROJ=$(find . -name '*.xcodeproj' -not -path '*/.*' | sort | head -n 1 || true)
+          if [ -z "$PROJ" ]; then
+            SPEC=$(find . \( -name 'project.yml' -o -name 'project.yaml' \) | sort | head -n 1 || true)
+            if [ -n "$SPEC" ]; then
+              brew install xcodegen
+              (cd "$(dirname "$SPEC")" && xcodegen generate)
+              PROJ=$(find . -name '*.xcodeproj' -not -path '*/.*' | sort | head -n 1 || true)
+            fi
+          fi
+          if [ -z "$PROJ" ]; then
+            echo '::error::No .xcodeproj found in entrenador-vivo-ios.zip'
+            find . | sort | head -n 300
+            exit 1
+          fi
+          echo "Project: $PROJ"
+          xcodebuild -list -project "$PROJ"
+          SCHEME=$(xcodebuild -list -json -project "$PROJ" | python3 -c "import json,sys; d=json.load(sys.stdin); s=d.get('project',{}).get('schemes',[]); print(s[0] if s else '')")
+          if [ -z "$SCHEME" ]; then
+            SCHEME=$(basename "$PROJ" .xcodeproj)
+          fi
+          echo "Scheme: $SCHEME"
+          xcodebuild \
+            -project "$PROJ" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$GITHUB_WORKSPACE/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            build
+          APP=$(find "$GITHUB_WORKSPACE/DerivedData/Build/Products" -name '*.app' -type d | sort | head -n 1)
+          if [ -z "$APP" ]; then
+            echo '::error::No .app product found after build'
+            find "$GITHUB_WORKSPACE/DerivedData" -maxdepth 6 | head -n 200
+            exit 1
+          fi
+          echo "App: $APP"
+          rm -rf "$GITHUB_WORKSPACE/Payload" "$GITHUB_WORKSPACE/entrenador-vivo-unsigned.ipa"
+          mkdir -p "$GITHUB_WORKSPACE/Payload"
+          cp -R "$APP" "$GITHUB_WORKSPACE/Payload/"
+          (cd "$GITHUB_WORKSPACE" && zip -r entrenador-vivo-unsigned.ipa Payload)
+          ls -lh "$GITHUB_WORKSPACE/entrenador-vivo-unsigned.ipa"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: entrenador-vivo-unsigned-ipa
+          path: entrenador-vivo-unsigned.ipa
+          if-no-files-found: error
