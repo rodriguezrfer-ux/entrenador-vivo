@@ -39,8 +39,6 @@ jobs:
           find _site -maxdepth 3 | sort | head -n 100
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
