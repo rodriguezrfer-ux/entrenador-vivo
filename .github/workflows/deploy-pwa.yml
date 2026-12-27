@@ -37,8 +37,15 @@ jobs:
           grep -q "__evBoot" _site/v6/app.js
           test -f _site/v6/coach.js && test -f _site/v6/sw.js && test -f _site/v6/manifest.webmanifest && test -f _site/v6/icon.svg
           grep -q "Versión completa v7" _site/v7/index.html
-          grep -q "buscar solo fénix" _site/v7/index.html
-          test -f _site/v7/coach.js && test -f _site/v7/sw.js && test -f _site/v7/manifest.webmanifest && test -f _site/v7/icon.svg
+          grep -q "namePrefix" _site/v7/app.js
+          test -f _site/v7/coach.js && test -f _site/v7/sw.js
+          grep -q "Diagnóstico pulso v8" _site/v8/index.html
+          grep -q "acceptAllDevices" _site/v8/index.html
+          grep -q "0000180d-0000-1000-8000-00805f9b34fb" _site/v8/index.html
+          grep -q "namePrefix" _site/v8/index.html
+          grep -q "Copiar diagnóstico" _site/v8/index.html
+          ! grep -q "serviceWorker" _site/v8/index.html
+          ! grep -q 'type="module"' _site/v8/index.html
           find _site -maxdepth 2 | sort
       - name: Configure Pages
         uses: actions/configure-pages@v5
