@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico pulso v8</title>
+<style>body{font-family:-apple-system,sans-serif;margin:16px;background:#111;color:#fff}button{display:block;width:100%;padding:18px;margin:10px 0;font-size:19px;border-radius:12px;border:0;background:#f5c542;color:#111;font-weight:700}button.alt{background:#333;color:#fff}pre{white-space:pre-wrap;word-break:break-word;background:#000;border:1px solid #555;padding:12px;min-height:260px;font-size:14px}#ppm{font-size:56px;font-weight:800}.small{color:#ccc}</style>
+</head><body>
+<h1>Diagnóstico pulso v8 desechable</h1>
+<p id="build">build v8-diag-2026-12-27 · hash calculando…</p>
+<p class="small">Un solo HTML, sin módulos ni service worker. Regla de parada: una pasada A/B/C con emisión ON; si ningún botón da ppm, no más versiones Bluefy: Splitcast de control o nativa SideStore.</p>
+<div id="ppm">— ppm</div>
+<button id="btnA">A · Buscar todos (acceptAll)</button>
+<button id="btnB">B · Solo servicio pulso (UUID completo)</button>
+<button id="btnC">C · Solo nombre fénix/Garmin</button>
+<button class="alt" id="off">Marcar foto emisión OFF</button>
+<button class="alt" id="on">Marcar foto emisión ON</button>
+<button class="alt" id="copy">Copiar diagnóstico</button>
+<p class="small">Diferencia OFF/ON: con emisión OFF pulsa A y foto de la lista; cancela. Emisión ON en el reloj (START, quédate en esa pantalla), pulsa A y foto. El código nuevo que aparece es el fénix.</p>
+<pre id="log"></pre>
+<script>
+(function(){
+"use strict";
+var HR="0000180d-0000-1000-8000-00805f9b34fb";
+var RSC="00001814-0000-1000-8000-00805f9b34fb";
+var HRM="00002a37-0000-1000-8000-00805f9b34fb";
+var logEl=document.getElementById("log");
+function stamp(){var d=new Date();return d.toTimeString().slice(0,8)+"."+String(d.getMilliseconds()).padStart(3,"0");}
+function log(m){logEl.textContent+="["+stamp()+"] "+m+"\n";window.scrollTo(0,document.body.scrollHeight);}
+function errText(e){if(!e)return "error vacío";return "name="+(e.name||"?")+" message="+(e.message||String(e))+" code="+(e.code===undefined?"sin code":e.code);}
+function timeout(p,ms,step){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout "+ms+"ms en "+step));},ms);})]);}
+var src=document.currentScript.textContent,h=0x811c9dc5;
+for(var i=0;i<src.length;i++){h^=src.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}
+document.getElementById("build").textContent="build v8-diag-2026-12-27 · hash "+h.toString(16).padStart(8,"0");
+log("arranque v8 hash="+h.toString(16).padStart(8,"0"));
+log("secureContext="+window.isSecureContext+" navigator.bluetooth="+(!!navigator.bluetooth)+" ua="+navigator.userAgent);
+if(navigator.bluetooth&&navigator.bluetooth.getAvailability){
+ timeout(navigator.bluetooth.getAvailability(),3000,"getAvailability").then(function(a){log("getAvailability="+a);}).catch(function(e){log("getAvailability ERROR "+errText(e));});
+}
+function parseHR(v){var flags=v.getUint8(0);return (flags&1)?v.getUint16(1,true):v.getUint8(1);}
+function hex(v){var s=[];for(var i=0;i<v.byteLength;i++)s.push(v.getUint8(i).toString(16).padStart(2,"0"));return s.join(" ");}
+async function dumpGATT(device){
+ log("dispositivo elegido name="+(device.name||"(sin nombre)")+" id="+device.id);
+ device.addEventListener("gattserverdisconnected",function(){log("gattserverdisconnected");});
+ log("paso gatt.connect timeout 15000ms");
+ var server=await timeout(device.gatt.connect(),15000,"gatt.connect");
+ log("gatt conectado="+server.connected);
+ var services=[];
+ try{services=await timeout(server.getPrimaryServices(),10000,"getPrimaryServices");}catch(e){log("getPrimaryServices ERROR "+errText(e));}
+ log("servicios accesibles="+services.length+" "+services.map(function(s){return s.uuid;}).join(","));
+ for(var si=0;si<services.length;si++){
+  try{
+   var chars=await timeout(services[si].getCharacteristics(),10000,"getCharacteristics");
+   for(var ci=0;ci<chars.length;ci++){var p=chars[ci].properties;
+    log("char "+chars[ci].uuid+" notify="+p.notify+" read="+p.read+" write="+p.write+" indicate="+p.indicate);}
+  }catch(e){log("getCharacteristics "+services[si].uuid+" ERROR "+errText(e));}
+ }
+ log("paso getPrimaryService HR timeout 10000ms");
+ var svc=await timeout(server.getPrimaryService(HR),10000,"getPrimaryService HR");
+ log("servicio HR ok "+svc.uuid);
+ var ch=await timeout(svc.getCharacteristic(HRM),10000,"getCharacteristic HRM");
+ log("característica HRM ok "+ch.uuid+" notify="+ch.properties.notify+" read="+ch.properties.read);
+ var first=true;
+ ch.addEventListener("characteristicvaluechanged",function(ev){
+  var v=ev.target.value,ppm=parseHR(v);
+  document.getElementById("ppm").textContent=ppm+" ppm";
+  if(first){first=false;log("PRIMER PPM="+ppm+" bytes="+hex(v));}
+ });
+ await timeout(ch.startNotifications(),10000,"startNotifications");
+ log("notificaciones HR activas, esperando primer ppm timeout 20000ms");
+ setTimeout(function(){if(first)log("timeout 20000ms sin primer ppm");},20000);
+}
+async function run(mode){
+ log("=== botón "+mode+" pulsado ===");
+ if(!navigator.bluetooth){log("ERROR navigator.bluetooth no existe: no es Bluefy");return;}
+ var opts;
+ if(mode==="A")opts={acceptAllDevices:true,optionalServices:[HR,RSC]};
+ if(mode==="B")opts={filters:[{services:[HR]}],optionalServices:[RSC]};
+ if(mode==="C")opts={filters:[{namePrefix:"fenix"},{namePrefix:"Fenix"},{namePrefix:"fēnix"},{namePrefix:"Garmin"}],optionalServices:[HR,RSC]};
+ log("requestDevice opts="+JSON.stringify(opts)+" timeout aviso 60000ms");
+ var device;
+ try{
+  device=await timeout(navigator.bluetooth.requestDevice(opts),60000,"requestDevice "+mode);
+ }catch(e){log("requestDevice "+mode+" ERROR literal: "+errText(e));return;}
+ try{await dumpGATT(device);}catch(e){log("GATT ERROR literal: "+errText(e));}
+}
+document.getElementById("btnA").onclick=function(){run("A");};
+document.getElementById("btnB").onclick=function(){run("B");};
+document.getElementById("btnC").onclick=function(){run("C");};
+document.getElementById("off").onclick=function(){log("MARCA emisión OFF: pulsa A y foto de la lista");};
+document.getElementById("on").onclick=function(){log("MARCA emisión ON: reloj START en pantalla emitir, pulsa A y foto");};
+document.getElementById("copy").onclick=function(){
+ var t="Diagnóstico v8\n"+logEl.textContent;
+ function done(){log("diagnóstico copiado ("+t.length+" caracteres)");}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(e){log("copiar ERROR "+errText(e));fallback();});}
+ else fallback();
+ function fallback(){var ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();
+  try{document.execCommand("copy");done();}catch(e){log("copiar fallback ERROR "+errText(e));}ta.remove();}
+};
+window.addEventListener("error",function(e){log("window.onerror "+e.message);});
+log("listo: emisión ON en reloj y un botón A/B/C");
+})();
+</script></body></html>
