@@ -1,5 +1,6 @@
-import {Coach,TECNICA,fmtPace,parseHeartRate,parseRSC,haversine} from "./coach.js";
+import {Coach,TECNICA,fmtPace,parseHeartRate,parseRSC,haversine} from "./coach.js?v=6";
 const $=id=>document.getElementById(id);
+window.__evBoot=true; // v6: el diagnóstico inline sabe que el módulo arrancó
 const S={running:false,demo:false,start:0,elapsed:0,fc:null,cadence:null,stride:null,strideSrc:null,dist:0,pace:null,grade:null,alt:null,gain:0,loss:0,lastGainAlt:null,lastPos:null,lastAlt:[],coach:null,timer:null,wake:null,device:null,fcSum:0,fcN:0,fcMax:null,splits:[],lastSplitDist:0,lastSplitT:0,lastWater:0,pain:null,rpe:null};
 const status=t=>$("status").textContent=t;
 const diag=t=>{const d=$("diag");if(d)d.textContent=t};
@@ -12,7 +13,7 @@ function compat(){const bits=[];
  bits.push("geolocation" in navigator?"GPS ✓":"⚠ Sin GPS");
  bits.push("speechSynthesis" in window?"Voz ✓":"⚠ Sin voz TTS");
  status(bits.join(" · "));diag(`Diagnóstico: Bluetooth web ${"bluetooth" in navigator?"sí":"no"} · seguro ${window.isSecureContext?"sí":"no"} · iPhone ${isIOS?"sí":"no"}`)}
-try{compat()}catch(e){diag(`Diagnóstico: compat falló ${e.message}`)}
+try{compat()}catch(e){status("Compatibilidad con fallo: "+e.message+". Pulsa conectar igual.");diag(`Diagnóstico: compat falló ${e.message} · Bluetooth web ${"bluetooth" in navigator?"sí":"no"}`)}
 if("bluetooth" in navigator&&navigator.bluetooth.getAvailability){Promise.race([navigator.bluetooth.getAvailability(),new Promise(r=>setTimeout(()=>r("timeout"),2500))]).then(v=>diag(`Diagnóstico: Bluetooth web sí · disponible ${v===true?"sí":v===false?"no (activa Bluetooth/permiso Bluefy)":"sin respuesta en 2,5 s, pulsa conectar igual"} · seguro ${window.isSecureContext?"sí":"no"}`)).catch(()=>{})}
 function speak(text,prio=1){$("cue").textContent=text;
  if(!("speechSynthesis" in window))return;
@@ -54,6 +55,7 @@ async function subscribe(server){
 async function connectDevice(device){
  let step="conectar con el reloj";
  const server=await device.gatt.connect();
+ await new Promise(r=>setTimeout(r,600)); // Bluefy/CoreBluetooth: respiro antes de descubrir servicios
  step="leer pulso";
  await subscribe(server);
  reconnects=0;
@@ -179,6 +181,6 @@ $("drank").onclick=()=>{S.lastWater=S.running?Math.floor((Date.now()-S.start)/10
  speak("Agua anotada. Sorbos pequeños, sin forzar.",5)};
 $("talk").onclick=()=>speak("Di en voz alta: voy suave y controlado. Si no sale la frase entera, baja ritmo hasta que salga.",8);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.running)wake()});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=6",{updateViaCache:"none"}).catch(()=>{});
 let deferred;addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;
  const b=document.createElement("button");b.textContent="Instalar app";b.onclick=()=>deferred.prompt();document.body.prepend(b)});
