@@ -46,3 +46,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+          grep -q "Versión completa v7" _site/v7/index.html
+          grep -q "namePrefix" _site/v7/app.js
+          test -f _site/v7/coach.js && test -f _site/v7/sw.js
