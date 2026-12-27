@@ -1,0 +1,104 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111"><title>Entrenador vivo</title>
+<link rel="manifest" href="manifest.webmanifest?v=6"><link rel="icon" href="icon.svg?v=6">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#111;color:#f5f0e8;padding:14px;max-width:560px;margin:auto}
+h1{font-size:28px;margin:4px 0}.sub{color:#cbbfa9}h2{font-size:17px;margin:18px 0 8px;color:#e8b34b}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:10px 0}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin:10px 0}
+.card{background:#201d19;border:1px solid #3a342c;border-radius:15px;padding:12px;min-width:0}.label{color:#cbbfa9;font-size:12px;line-height:1.25}
+.val{font-size:34px;font-weight:750;line-height:1.15}.val.sm{font-size:24px}.unit{font-size:13px;color:#cbbfa9;font-weight:500}
+.src{font-size:11px;color:#9d8f76}.hero{grid-column:span 2;background:#2a2113;border-color:#e8b34b}
+button{width:100%;padding:15px;border:0;border-radius:14px;font-size:17px;font-weight:700;margin:6px 0;background:#e8b34b;color:#17130c}
+button.secondary{background:#2b2721;color:#f5f0e8;border:1px solid #554b3d}button.danger{background:#8f2d24;color:white}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:block;margin:10px 0}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #554b3d;background:#201d19;color:white;font-size:17px}
+#status,#cue,.panel{background:#201d19;border-radius:14px;padding:13px;margin:10px 0;line-height:1.45}
+#cue{font-size:20px;min-height:64px;border:1px solid #e8b34b}.small{font-size:14px;color:#cbbfa9;line-height:1.5}
+.panel b{color:#e8b34b}.panel div{margin:5px 0}ul{margin:6px 0;padding-left:20px}
+</style></head><body>
+<h1>Entrenador vivo 🦊</h1>
+<div class="sub">Entrenador completo: pulso Garmin + GPS + voz en cascos. Local, sin cuenta. <strong>Versión completa v7 · buscar solo fénix por nombre.</strong></div>
+<div id="status">Comprobando compatibilidad…</div>
+<div id="iphone" class="small" hidden><strong>iPhone:</strong> Safari no tiene Bluetooth web. Para pulso Garmin abre esta misma dirección HTTPS <strong>dentro de Bluefy</strong> (gratis), no en Safari. En el reloj: mantén MENU → Sensores y accesorios → FC en la muñeca → Emitir frecuencia cardíaca → START y deja esa pantalla abierta. Permite Bluetooth a Bluefy en Ajustes del iPhone y cierra Garmin Connect si el reloj no aparece. Sin puente, GPS + voz y sin pulso. Pantalla abierta y desbloqueada: iOS puede pausar GPS/voz/Bluetooth al bloquear.</div>
+
+<h2>Ahora mismo</h2>
+<div class="grid">
+<div class="card hero"><div class="label">Ritmo actual / objetivo</div><div class="val"><span id="pace">—</span> <span class="unit">/ <span id="paceGoal">—</span> min/km</span></div><div class="src" id="paceSrc">GPS · sin medir aún</div></div>
+<div class="card"><div class="label">Pulso</div><div class="val"><span id="fc">—</span><span class="unit"> ppm</span></div><div class="src" id="fcSrc">Garmin BLE · sin medir</div></div>
+<div class="card"><div class="label">Zona / techo</div><div class="val sm" id="zone">—</div><div class="src" id="zoneSrc">techo según ajustes</div></div>
+<div class="card"><div class="label">Distancia</div><div class="val"><span id="dist">0,00</span><span class="unit"> km</span></div><div class="src">GPS</div></div>
+<div class="card"><div class="label">Tiempo</div><div class="val" id="time">0:00</div><div class="src">en movimiento aprox.</div></div>
+<div class="card"><div class="label">Cadencia</div><div class="val"><span id="cad">—</span><span class="unit"> ppm</span></div><div class="src" id="cadSrc">sin medir si el reloj no emite RSC</div></div>
+<div class="card"><div class="label">Zancada</div><div class="val"><span id="stride">—</span><span class="unit"> cm</span></div><div class="src" id="strideSrc">sin medir</div></div>
+</div>
+
+<h2>Parciales y proyección</h2>
+<div class="grid3">
+<div class="card"><div class="label">Ritmo medio</div><div class="val sm" id="paceAvg">—</div><div class="src">derivado GPS+tiempo</div></div>
+<div class="card"><div class="label">Último km</div><div class="val sm" id="split">—</div><div class="src" id="splitSrc">sin parcial aún</div></div>
+<div class="card"><div class="label">Km en curso</div><div class="val sm" id="splitNow">—</div><div class="src">ritmo del km actual</div></div>
+<div class="card"><div class="label">Quedan</div><div class="val sm" id="left">—</div><div class="src">hasta objetivo</div></div>
+<div class="card"><div class="label">Proyección llegada</div><div class="val sm" id="proj">—</div><div class="src">si mantienes la media</div></div>
+<div class="card"><div class="label">Pulso medio / máx</div><div class="val sm" id="fcStats">—</div><div class="src">desde que hay pulso</div></div>
+</div>
+<div class="panel"><b>Parciales por km</b><ul id="splits"><li>Sin parciales aún.</li></ul></div>
+
+<h2>Terreno</h2>
+<div class="grid3">
+<div class="card"><div class="label">Elevación</div><div class="val sm"><span id="alt">—</span><span class="unit"> m</span></div><div class="src">GPS, aprox.</div></div>
+<div class="card"><div class="label">Pendiente</div><div class="val sm"><span id="grade">—</span><span class="unit"> %</span></div><div class="src">últimos ~120 m</div></div>
+<div class="card"><div class="label">Desnivel + / −</div><div class="val sm" id="gain">—</div><div class="src">acumulado GPS aprox.</div></div>
+</div>
+
+<div id="cue">Pulsa conectar pulso, prueba la voz y sal.</div>
+
+<h2>Entrenador</h2>
+<div class="panel">
+<div><b>Estrategia:</b> <span id="strategy">Calentamiento: 10 min suaves, pulso manda.</span></div>
+<div><b>Técnica:</b> <span id="technique">Postura alta, mirada al frente, pasos cortos bajo la cadera.</span></div>
+<div><b>Respiración:</b> <span id="breathing">Ritmo cómodo: si no puedes decir una frase, vas rápido. No se mide, es recordatorio.</span></div>
+<div><b>Calor / viento:</b> <span id="heat">Sin temperatura ni viento en ajustes: sin medir.</span></div>
+<div><b>Agua:</b> <span id="water">A sorbos si tienes sed; recordatorio cada ~20 min.</span></div>
+<div><b>Dolor / esfuerzo:</b> <span id="painState">Sin declarar. Usa los botones si cambia.</span></div>
+</div>
+<div class="row">
+<button id="pain" class="danger">Dolor / me encuentro mal</button>
+<button id="rpe" class="secondary">Esfuerzo 1-10</button>
+<button id="drank" class="secondary">He bebido agua</button>
+<button id="talk" class="secondary">¿Puedo hablar?</button>
+</div>
+
+<button id="connect">1 · Buscar solo fénix</button>
+<button id="connectAll" class="secondary">1b · No aparece: buscar todos</button>
+<button id="copyUrl" class="secondary">Copiar dirección para pegarla en Bluefy</button>
+<div id="diag" class="small">Diagnóstico: comprobando…</div>
+<button id="voice" class="secondary">2 · Probar voz en cascos</button>
+<button id="start">3 · Empezar</button>
+<button id="demo" class="secondary">Modo demo sin reloj</button>
+
+<details><summary>Ajustes de la salida</summary>
+<label>Objetivo km <input id="goalKm" type="number" step="0.5" value="10"></label>
+<label>Ritmo objetivo (min:seg/km) <input id="goalPace" value="6:30"></label>
+<label>Techo pulso Z2 <input id="goalFc" type="number" value="140"></label>
+<label>Cadencia objetivo <input id="goalCad" type="number" value="172"></label>
+<label>Tipo de salida <select id="goalType"><option value="suave">Suave Z2</option><option value="larga">Larga</option><option value="calidad">Calidad controlada</option></select></label>
+<label>Temperatura °C (opcional) <input id="temp" type="number" placeholder="sin medir"></label>
+<label>Viento km/h (opcional) <input id="wind" type="number" placeholder="sin medir"></label>
+<label>Viento de cara <select id="windAgainst"><option value="">Sin medir / no sé</option><option value="1">De cara</option><option value="0">A favor / lateral</option></select></label>
+<label>Llevo agua <select id="hasWater"><option value="1">Sí</option><option value="0">No</option></select></label>
+</details>
+<p class="small">Medido = sensor. Derivado = cálculo desde GPS/tiempo. Sin medir = hueco honesto, no cero inventado. Postura, respiración real y dolor no se detectan: son recordatorio o lo que tú declares. Mantén pantalla abierta y móvil desbloqueado. Un oído libre en cruces.</p>
+<script>
+// Diagnóstico inline v7: pinta aunque app.js (módulo) no cargue o la caché mezcle versiones.
+(function(){var bt="bluetooth" in navigator,ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+ function paint(msg){var d=document.getElementById("diag"),st=document.getElementById("status");
+  if(d)d.textContent="Diagnóstico: Bluetooth web "+(bt?"sí":"no")+" · seguro "+(window.isSecureContext?"sí":"no")+" · iPhone "+(ios?"sí":"no")+(msg?" · "+msg:"");
+  if(st&&!window.__evBoot)st.textContent=(window.isSecureContext?"Contexto seguro ✓":"⚠ Necesita HTTPS")+" · "+(bt?"Bluetooth web ✓":"⚠ Sin Bluetooth web: Bluefy para pulso")+" · cargando entrenador…";}
+ window.__evPaint=paint;
+ addEventListener("error",function(e){if(!window.__evBoot)paint("error al cargar: "+(e.message||e.type)+" — recarga")},true);
+ document.addEventListener("DOMContentLoaded",function(){paint();
+  setTimeout(function(){if(!window.__evBoot)paint("app.js v7 no arrancó en 4 s: recarga la página; si sigue, cierra y reabre Bluefy")},4000);});
+})();
+</script>
+<script type="module" src="app.js?v=6"></script></body></html>
