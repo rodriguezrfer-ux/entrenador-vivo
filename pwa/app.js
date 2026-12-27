@@ -27,7 +27,7 @@ const HR_CH="00002a37-0000-1000-8000-00805f9b34fb",RSC_CH="00002a53-0000-1000-80
 let lastFcAt=0,reconnects=0;
 function bleError(e,step){
  const n=e?.name||"Error",m=e?.message||String(e);
- const hint=(/\b2\b|invalidHandle|readNotPermitted/i.test(m))?"Error 2 de Bluefy/CoreBluetooth: handle inválido o lectura no permitida, típico si el reloj ya está ocupado por Garmin Connect o la emisión se paró. Cierra Garmin Connect, en el reloj para y vuelve a Emitir FC con START, cierra y reabre Bluefy y usa «buscar todos». No olvides el fénix en Ajustes: rompería Garmin.":
+ const hint=(/\b2\b|invalidHandle|readNotPermitted/i.test(m))?"Error 2 de Bluefy/CoreBluetooth: handle inválido o lectura no permitida, típico si el reloj ya está ocupado por Garmin Connect o la emisión se paró. Cierra Garmin Connect, en el reloj para y vuelve a Emitir FC con START, cierra y reabre Bluefy y reintenta. No olvides el fénix en Ajustes: rompería Garmin.":
   n==="NotFoundError"?"No apareció ningún sensor o cancelaste la lista. En el reloj: mantén MENU → Sensores y accesorios → FC en la muñeca → Emitir frecuencia cardíaca → START, y deja esa pantalla abierta. Luego pulsa «buscar todos».":
   n==="SecurityError"?"El navegador bloqueó Bluetooth: abre la página dentro de Bluefy, permite Bluetooth a Bluefy en Ajustes de iPhone y toca el botón directamente.":
   n==="NotSupportedError"?"Este navegador no deja usar Bluetooth web. En iPhone tiene que ser Bluefy; Safari y Chrome iPhone no pueden.":
@@ -62,13 +62,14 @@ async function connectDevice(device){
 }
 async function connectHR(mode="hr"){
  if(!("bluetooth" in navigator)){status("Aquí no hay Bluetooth web: estás en Safari/Chrome de iPhone. Copia esta dirección y ábrela dentro de Bluefy (gratis); ahí pulsa conectar pulso.");diag("Diagnóstico: navigator.bluetooth no existe en este navegador.");return}
- let step=mode==="all"?"buscar todos los Bluetooth":"buscar sensor de pulso";
+ let step="buscar todos los Bluetooth";
  try{status("Buscando… En el fénix: mantén MENU → Sensores y accesorios → FC en la muñeca → Emitir frecuencia cardíaca → START. Deja esa pantalla abierta y elige el reloj en la lista.");
-  diag(`Buscando (${mode==="all"?"todos":"solo pulso"})…`);
-  const opts=mode==="all"
-   ?{acceptAllDevices:true,optionalServices:[HR_SVC,RSC_SVC]}
-   :{filters:[{services:[HR_SVC]}],optionalServices:[RSC_SVC]};
-  const device=await navigator.bluetooth.requestDevice(opts);
+  diag("Buscando todos los Bluetooth (sin filtro: Bluefy rechaza el filtro por servicio con error 2)…");
+  // v5: acceptAllDevices siempre. Fer probó v4 y Bluefy rechazó requestDevice
+  // con filters:[{services:[HR]}] en «buscar sensor de pulso · 2».
+  // El reintento automático tras el fallo puede perder el gesto de usuario,
+  // así que el botón principal ya busca sin filtro y pide HR+RSC opcionales.
+  const device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[HR_SVC,RSC_SVC]});
   S.device=device;
   device.addEventListener("gattserverdisconnected",async()=>{
    if(reconnects<3){reconnects++;status(`Pulso desconectado. Reintentando solo (${reconnects}/3)…`);
