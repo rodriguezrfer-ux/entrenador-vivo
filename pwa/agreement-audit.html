@@ -1,83 +1,48 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Agreement Audit: When Three AIs Agree, Should You?</title><style>body{font-family:Georgia,serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.65;color:#111}table{border-collapse:collapse}td,th{border:1px solid #999;padding:6px 10px}a{word-break:break-all}</style></head><body><pre># The Agreement Audit: When Three AIs Agree, Should You?
-
-*By Fernando Rodríguez Román · December 2026*
-
-*AI disclosure, up front: AI systems were the subject of this audit and also helped draft and check this article. The test cases, scoring rules and final editorial decisions were set and reviewed by a human. Details are at the end. If that disclosure makes you trust the piece less, good: that is exactly the habit this article is about.*
-
-Multi-model councils are now a product. What none of them publishes is a scorecard: on questions with known answers, how often was agreement right, how often wrong, and how often should the system have refused to decide? I built a small one for free. Forty sealed A/B questions, three free models, answers scored only when the evidence could be checked. Vote 39/0/1, cascade 39/0/1, best single model 37/2/1, p=0.625. Asking three AIs did not clearly beat asking the best one. Forcing evidence and allowing abstention did something else: it kept errors away from the reader.
-
-The councils are real products, not thought experiments. Perplexity&#x27;s Model Council runs one question across three models (its blog gives Claude Opus 4.6, GPT 5.2 and Gemini 3.0 as examples) and a synthesizer model resolves conflicts and shows where they agree and differ. Its promise is explicit: &quot;When the models converge, you can move faster with confidence.&quot; It is included in Perplexity Max, listed at $200 a month in Perplexity&#x27;s own help centre. Microsoft&#x27;s Model Council in Researcher runs GPT and Claude in parallel and adds a summary of where they agree, where they diverge, and what each uniquely contributes; it requires a Microsoft Copilot licence and access to Microsoft&#x27;s Frontier programme.
-
-These are sensible products. The missing piece is calibration: a scorecard, on questions with known answers, showing how often agreement was right, how often it was wrong, and how often the system should have refused to decide. So I ran a small version myself, for free.
-
-## Why this matters now
-
-About half of U.S. adults (49%) say they use AI chatbots, roughly one in four daily, and the most common use is searching for information (42% of adults), according to a Pew Research Center survey of 5,119 U.S. adults conducted 17–23 February 2026. The everyday decision — is this claim true, is this price fair, should I act on this advice? — is increasingly delegated to a chatbot, and increasingly cross-checked against a second or third one.
-
-Cross-checking feels like independent verification. It often is not. Kim and colleagues evaluated more than 350 large language models and found that, on one leaderboard dataset, two models agreed 60% of the time when both were wrong. Larger, more accurate models had more correlated errors, even across different providers and architectures. Agreement can be one shared blind spot with three logos on it.
-
-So the question is not &quot;do they agree?&quot; It is: under what rules does agreement earn trust, and when should the honest output be abstention?
-
-## What we did
-
-On 27 December 2026 we ran a sealed test: 40 new A/B questions with answers that could be verified locally — arithmetic, dates, Python semantics, Bayesian calculations and checkable facts. The questions, the scoring criterion and the voting template were hashed (SHA-256) and sealed before any model was called, and the set had zero overlap with earlier test sets. Three free-tier models answered every question: Cloudflare&#x27;s `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, Google&#x27;s `gemini-3.5-flash-lite`, and Groq&#x27;s `openai/gpt-oss-120b` — 120 real calls in total, at zero cost.
-
-Three rules matter more than the models:
-
-1. **A vote without checkable evidence is a technical failure, not a vote.** Each answer had to carry evidence that a validator could check. Confidence without evidence did not count.
-2. **Abstention is a legitimate result, with one fixed meaning.** A method abstained when no answer had valid checkable evidence, or when the valid answers did not settle the question. Abstentions were scored separately from errors. That was the only abstention protocol used in this test.
-3. **Methods were compared on the same raw answers.** One model alone (the strongest, designated in advance from earlier data, not picked after seeing this set), a two-of-three majority vote, and a &quot;cascade&quot; that asks two models first and only calls the third to break a tie or rescue a missing-evidence case.
-
-## What happened
-
-| Method | Correct | Wrong | Abstained |
-|---|---:|---:|---:|
-| Cascade (two models, third only if needed) | 39 | 0 | 1 |
-| Two-of-three vote | 39 | 0 | 1 |
-| Best single model (designated in advance) | 37 | 2 | 1 |
-
-Read that table the way it deserves: cautiously. The cascade and the vote each let zero errors through on these 40 questions, while the best single model let two through. But the difference between the cascade and the single model is **not statistically significant** (discordant cases 3 to 1; exact McNemar test, p = 0.625, n = 40), and the question set was easy — the best model already answered 38 of 40 correctly in raw terms. A harder set might separate the methods; this one does not prove that three AIs beat one.
-
-Two other numbers are more instructive than the headline.
-
-**Cost.** The vote needed all 120 logical calls. The cascade needed 87, because it only called the third model in 7 of 40 cases. Same score, roughly a quarter fewer calls. If agreement is your safety mechanism, you do not have to buy it on every question — only where the first two answers fail to settle the matter with evidence.
-
-**Failure.** The tie-breaker model hit its free-tier rate limit (HTTP 429) in 12 of its 40 calls. In the cascade that mostly did not matter, because it was rarely needed; in one case it did, and the cascade abstained on a question the best single model had answered correctly. Any real &quot;council&quot; inherits the weakest member&#x27;s outages exactly when it is needed most. Commercial councils do not publish this number. They should.
-
-Our own checker also failed. The first scoring of the vote was 36 correct, 0 wrong, 4 abstentions. Three of those abstentions were unanimous, correct answers blocked by our own evidence-checker, which treated &quot;0.92&quot; and &quot;0.917&quot; as a disagreement and mistook numbers from different facts for a contradiction. We fixed the checker — rounding tolerance, and checking the context around each number before blocking — and re-scored the *same stored answers* offline, with no new model calls. That is how the vote reached 39/0/1. I am publishing the original score and the bug because hiding them would make this marketing, not an audit.
-
-## A rule you can use
-
-Until vendors publish calibration scorecards, treat multi-AI agreement as a three-state signal, not a verdict:
-
-- **Act** — only when the models agree *and* each shows checkable evidence pointing to a primary source you could open yourself, and the decision is reversible or low-stakes.
-- **Verify in the primary source** — when they agree but the evidence is vague, circular (models citing each other or the same secondary page), or the stakes are money, health or work. Agreement here tells you where to look, not what to conclude. Kim et al.&#x27;s correlated errors live in this state.
-- **Do not trust yet** — when they disagree, when evidence is missing or contradictory, or when a model abstains. That is not a failure of the tool; it is the tool working. In our test, every error that reached the reader came from a method that was not allowed — or did not choose — to say &quot;not yet.&quot;
-
-This rule is a proposal, not a validated instrument. Whether it improves real decisions about money, health or work is unmeasured.
-
-## What this audit cannot claim
-
-Forty easy A/B questions are not real life. They measure the voting mechanism, not judgement. The models were free-tier systems, not the frontier models inside Perplexity&#x27;s or Microsoft&#x27;s councils, and the comparison with those products is about what they publish — agreement displays and syntheses — versus what they do not: sealed cases, abstention rates, evidence gates and failure counts on their own official pages as read in December 2026.
-
-The sample is small, the difference is not significant, and the author ran the test on systems the author also uses. That is precisely why the method — seal the questions first, score abstention separately, publish the failures, including your own parser bug — matters more than the score. Anyone can rerun it on harder questions. That rerun, not this article, would be the evidence.
-
-## What would change my mind
-
-If a commercial council publishes its calibration tomorrow — sealed cases, abstention rate, failure count — this criticism expires, and good. Until then, a council that shows agreement without a scorecard is asking for trust it has not measured. My 40 easy questions do not settle the question; p=0.625 says so plainly. A harder rerun would. Anyone can run it. That rerun, not this article, would be the evidence.
-
----
-
-### How AI was used in this article
-
-AI models were the subject of the audit (the three systems named above) and AI assistance was used to draft and fact-check this text against primary sources. The test design, sealing, scoring rules and editorial judgement were human-set; every number in the table comes from the stored run and its offline re-scoring, and the non-significance of the headline difference is stated rather than smoothed over. No personal data was sent to any model: the test questions contained none, and an anonymisation check blocked any case that failed it (none did).
-
-### Sources
-
-- NORC at the University of Chicago, Fact Forward Awards (prizes, eligibility, timeline): https://www.norc.org/fact-forward-awards.html — and Entry Form Guide 2027: https://www.norc.org/content/dam/norc-org/pdf2026/FF-Awards-Entry-Guide-2027.pdf
-- Pew Research Center, *Americans and AI 2026: Chatbots, Smart Devices and Views on Impact* (survey 17–23 Feb 2026, n = 5,119): https://www.pewresearch.org/internet/2026/06/17/americans-and-ai-2026-chatbots-smart-devices-and-views-on-impact
-- Kim, Garg, Peng &amp; Garg, &quot;Correlated Errors in Large Language Models,&quot; ICML 2025: https://arxiv.org/pdf/2506.07962
-- Perplexity, &quot;Introducing Model Council&quot;: https://www.perplexity.ai/hub/blog/introducing-model-council — and help centre, &quot;What is Model Council?&quot; (Max plan, $200/month): https://www.perplexity.ai/help-center/en/articles/13641704-what-is-model-council
-- Microsoft Support, &quot;Use Model Council with Researcher in Microsoft 365 Copilot&quot;: https://support.microsoft.com/en-us/microsoft-365-copilot/use-model-council-with-researcher-in-microsoft-365-copilot
-- Author&#x27;s sealed benchmark, 27 December 2026: 40 A/B cases, SHA-256 seal `9235546473e2b4cbf829ad79a235998e83433331f840ab7bb13d48335eca34a3`, 120 calls; cascade 39/0/1, vote 39/0/1 after offline re-scoring (originally 36/0/4), best single model 37/2/1; McNemar exact p = 0.625.
-</pre></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Agreement Audit: When Three AIs Agree, Should You?</title><style>body{font-family:Georgia,serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.65;color:#111}table{border-collapse:collapse}td,th{border:1px solid #999;padding:6px 10px}a{word-break:break-all}</style></head><body><h1>The Agreement Audit: When Three AIs Agree, Should You?</h1>
+<p><em>By Fernando Rodríguez Román · December 2026</em></p>
+<p><em>AI disclosure, up front: AI systems were the subject of this audit and also helped draft and check this article. The test cases, scoring rules and final editorial decisions were set and reviewed by a human. Details are at the end. If that disclosure makes you trust the piece less, good: that is exactly the habit this article is about.</em></p>
+<p>Multi-model councils are now a product. What none of them publishes is a scorecard: on questions with known answers, how often was agreement right, how often wrong, and how often should the system have refused to decide? I built a small one for free. Forty sealed A/B questions, three free models, answers scored only when the evidence could be checked. Vote 39/0/1, cascade 39/0/1, best single model 37/2/1, p=0.625. Asking three AIs did not clearly beat asking the best one. Forcing evidence and allowing abstention did something else: it kept errors away from the reader.</p>
+<p>The councils are real products, not thought experiments. Perplexity&#x27;s Model Council runs one question across three models (its blog gives Claude Opus 4.6, GPT 5.2 and Gemini 3.0 as examples) and a synthesizer model resolves conflicts and shows where they agree and differ. Its promise is explicit: &quot;When the models converge, you can move faster with confidence.&quot; It is included in Perplexity Max, listed at $200 a month in Perplexity&#x27;s own help centre. Microsoft&#x27;s Model Council in Researcher runs GPT and Claude in parallel and adds a summary of where they agree, where they diverge, and what each uniquely contributes; it requires a Microsoft Copilot licence and access to Microsoft&#x27;s Frontier programme.</p>
+<p>These are sensible products. The missing piece is calibration: a scorecard, on questions with known answers, showing how often agreement was right, how often it was wrong, and how often the system should have refused to decide. So I ran a small version myself, for free.</p>
+<h2>Why this matters now</h2>
+<p>About half of U.S. adults (49%) say they use AI chatbots, roughly one in four daily, and the most common use is searching for information (42% of adults), according to a Pew Research Center survey of 5,119 U.S. adults conducted 17–23 February 2026. The everyday decision — is this claim true, is this price fair, should I act on this advice? — is increasingly delegated to a chatbot, and increasingly cross-checked against a second or third one.</p>
+<p>Cross-checking feels like independent verification. It often is not. Kim and colleagues evaluated more than 350 large language models and found that, on one leaderboard dataset, two models agreed 60% of the time when both were wrong. Larger, more accurate models had more correlated errors, even across different providers and architectures. Agreement can be one shared blind spot with three logos on it.</p>
+<p>So the question is not &quot;do they agree?&quot; It is: under what rules does agreement earn trust, and when should the honest output be abstention?</p>
+<h2>What we did</h2>
+<p>On 27 December 2026 we ran a sealed test: 40 new A/B questions with answers that could be verified locally — arithmetic, dates, Python semantics, Bayesian calculations and checkable facts. The questions, the scoring criterion and the voting template were hashed (SHA-256) and sealed before any model was called, and the set had zero overlap with earlier test sets. Three free-tier models answered every question: Cloudflare&#x27;s <code>@cf/meta/llama-3.3-70b-instruct-fp8-fast</code>, Google&#x27;s <code>gemini-3.5-flash-lite</code>, and Groq&#x27;s <code>openai/gpt-oss-120b</code> — 120 real calls in total, at zero cost.</p>
+<p>Three rules matter more than the models:</p>
+<li><strong>A vote without checkable evidence is a technical failure, not a vote.</strong> Each answer had to carry evidence that a validator could check. Confidence without evidence did not count.</li>
+<li><strong>Abstention is a legitimate result, with one fixed meaning.</strong> A method abstained when no answer had valid checkable evidence, or when the valid answers did not settle the question. Abstentions were scored separately from errors. That was the only abstention protocol used in this test.</li>
+<li><strong>Methods were compared on the same raw answers.</strong> One model alone (the strongest, designated in advance from earlier data, not picked after seeing this set), a two-of-three majority vote, and a &quot;cascade&quot; that asks two models first and only calls the third to break a tie or rescue a missing-evidence case.</li>
+<h2>What happened</h2>
+<table><tr><th>Method</th><th>Correct</th><th>Wrong</th><th>Abstained</th></tr>
+<tr><td>Cascade (two models, third only if needed)</td><td>39</td><td>0</td><td>1</td></tr>
+<tr><td>Two-of-three vote</td><td>39</td><td>0</td><td>1</td></tr>
+<tr><td>Best single model (designated in advance)</td><td>37</td><td>2</td><td>1</td></tr>
+</table>
+<p>Read that table the way it deserves: cautiously. The cascade and the vote each let zero errors through on these 40 questions, while the best single model let two through. But the difference between the cascade and the single model is <strong>not statistically significant</strong> (discordant cases 3 to 1; exact McNemar test, p = 0.625, n = 40), and the question set was easy — the best model already answered 38 of 40 correctly in raw terms. A harder set might separate the methods; this one does not prove that three AIs beat one.</p>
+<p>Two other numbers are more instructive than the headline.</p>
+<p><strong>Cost.</strong> The vote needed all 120 logical calls. The cascade needed 87, because it only called the third model in 7 of 40 cases. Same score, roughly a quarter fewer calls. If agreement is your safety mechanism, you do not have to buy it on every question — only where the first two answers fail to settle the matter with evidence.</p>
+<p><strong>Failure.</strong> The tie-breaker model hit its free-tier rate limit (HTTP 429) in 12 of its 40 calls. In the cascade that mostly did not matter, because it was rarely needed; in one case it did, and the cascade abstained on a question the best single model had answered correctly. Any real &quot;council&quot; inherits the weakest member&#x27;s outages exactly when it is needed most. Commercial councils do not publish this number. They should.</p>
+<p>Our own checker also failed. The first scoring of the vote was 36 correct, 0 wrong, 4 abstentions. Three of those abstentions were unanimous, correct answers blocked by our own evidence-checker, which treated &quot;0.92&quot; and &quot;0.917&quot; as a disagreement and mistook numbers from different facts for a contradiction. We fixed the checker — rounding tolerance, and checking the context around each number before blocking — and re-scored the <em>same stored answers</em> offline, with no new model calls. That is how the vote reached 39/0/1. I am publishing the original score and the bug because hiding them would make this marketing, not an audit.</p>
+<h2>A rule you can use</h2>
+<p>Until vendors publish calibration scorecards, treat multi-AI agreement as a three-state signal, not a verdict:</p>
+<li><strong>Act</strong> — only when the models agree <em>and</em> each shows checkable evidence pointing to a primary source you could open yourself, and the decision is reversible or low-stakes.</li>
+<li><strong>Verify in the primary source</strong> — when they agree but the evidence is vague, circular (models citing each other or the same secondary page), or the stakes are money, health or work. Agreement here tells you where to look, not what to conclude. Kim et al.&#x27;s correlated errors live in this state.</li>
+<li><strong>Do not trust yet</strong> — when they disagree, when evidence is missing or contradictory, or when a model abstains. That is not a failure of the tool; it is the tool working. In our test, every error that reached the reader came from a method that was not allowed — or did not choose — to say &quot;not yet.&quot;</li>
+<p>This rule is a proposal, not a validated instrument. Whether it improves real decisions about money, health or work is unmeasured.</p>
+<h2>What this audit cannot claim</h2>
+<p>Forty easy A/B questions are not real life. They measure the voting mechanism, not judgement. The models were free-tier systems, not the frontier models inside Perplexity&#x27;s or Microsoft&#x27;s councils, and the comparison with those products is about what they publish — agreement displays and syntheses — versus what they do not: sealed cases, abstention rates, evidence gates and failure counts on their own official pages as read in December 2026.</p>
+<p>The sample is small, the difference is not significant, and the author ran the test on systems the author also uses. That is precisely why the method — seal the questions first, score abstention separately, publish the failures, including your own parser bug — matters more than the score. Anyone can rerun it on harder questions. That rerun, not this article, would be the evidence.</p>
+<h2>What would change my mind</h2>
+<p>If a commercial council publishes its calibration tomorrow — sealed cases, abstention rate, failure count — this criticism expires, and good. Until then, a council that shows agreement without a scorecard is asking for trust it has not measured. My 40 easy questions do not settle the question; p=0.625 says so plainly. A harder rerun would. Anyone can run it. That rerun, not this article, would be the evidence.</p>
+<hr>
+<h3>How AI was used in this article</h3>
+<p>AI models were the subject of the audit (the three systems named above) and AI assistance was used to draft and fact-check this text against primary sources. The test design, sealing, scoring rules and editorial judgement were human-set; every number in the table comes from the stored run and its offline re-scoring, and the non-significance of the headline difference is stated rather than smoothed over. No personal data was sent to any model: the test questions contained none, and an anonymisation check blocked any case that failed it (none did).</p>
+<h3>Sources</h3>
+<li>NORC at the University of Chicago, Fact Forward Awards (prizes, eligibility, timeline): <a href="https://www.norc.org/fact-forward-awards.html">https://www.norc.org/fact-forward-awards.html</a> — and Entry Form Guide 2027: <a href="https://www.norc.org/content/dam/norc-org/pdf2026/FF-Awards-Entry-Guide-2027.pdf">https://www.norc.org/content/dam/norc-org/pdf2026/FF-Awards-Entry-Guide-2027.pdf</a></li>
+<li>Pew Research Center, <em>Americans and AI 2026: Chatbots, Smart Devices and Views on Impact</em> (survey 17–23 Feb 2026, n = 5,119): <a href="https://www.pewresearch.org/internet/2026/06/17/americans-and-ai-2026-chatbots-smart-devices-and-views-on-impact">https://www.pewresearch.org/internet/2026/06/17/americans-and-ai-2026-chatbots-smart-devices-and-views-on-impact</a></li>
+<li>Kim, Garg, Peng &amp; Garg, &quot;Correlated Errors in Large Language Models,&quot; ICML 2025: <a href="https://arxiv.org/pdf/2506.07962">https://arxiv.org/pdf/2506.07962</a></li>
+<li>Perplexity, &quot;Introducing Model Council&quot;: <a href="https://www.perplexity.ai/hub/blog/introducing-model-council">https://www.perplexity.ai/hub/blog/introducing-model-council</a> — and help centre, &quot;What is Model Council?&quot; (Max plan, $200/month): <a href="https://www.perplexity.ai/help-center/en/articles/13641704-what-is-model-council">https://www.perplexity.ai/help-center/en/articles/13641704-what-is-model-council</a></li>
+<li>Microsoft Support, &quot;Use Model Council with Researcher in Microsoft 365 Copilot&quot;: <a href="https://support.microsoft.com/en-us/microsoft-365-copilot/use-model-council-with-researcher-in-microsoft-365-copilot">https://support.microsoft.com/en-us/microsoft-365-copilot/use-model-council-with-researcher-in-microsoft-365-copilot</a></li>
+<li>Author&#x27;s sealed benchmark, 27 December 2026: 40 A/B cases, SHA-256 seal <code>9235546473e2b4cbf829ad79a235998e83433331f840ab7bb13d48335eca34a3</code>, 120 calls; cascade 39/0/1, vote 39/0/1 after offline re-scoring (originally 36/0/4), best single model 37/2/1; McNemar exact p = 0.625.</li></body></html>
