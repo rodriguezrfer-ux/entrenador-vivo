@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           cp -R pwa/. _site/
-          grep -q "Versión completa v4" _site/index.html
+          grep -q "Versión completa v5" _site/index.html
           grep -q "connectAll" _site/app.js
           find _site -maxdepth 2 | sort
       - name: Configure Pages
