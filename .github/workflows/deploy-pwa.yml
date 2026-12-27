@@ -36,6 +36,9 @@ jobs:
           grep -q "app.js?v=6" _site/v6/index.html
           grep -q "__evBoot" _site/v6/app.js
           test -f _site/v6/coach.js && test -f _site/v6/sw.js && test -f _site/v6/manifest.webmanifest && test -f _site/v6/icon.svg
+          grep -q "Versión completa v7" _site/v7/index.html
+          grep -q "buscar solo fénix" _site/v7/index.html
+          test -f _site/v7/coach.js && test -f _site/v7/sw.js && test -f _site/v7/manifest.webmanifest && test -f _site/v7/icon.svg
           find _site -maxdepth 2 | sort
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -46,6 +49,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-          grep -q "Versión completa v7" _site/v7/index.html
-          grep -q "namePrefix" _site/v7/app.js
-          test -f _site/v7/coach.js && test -f _site/v7/sw.js
