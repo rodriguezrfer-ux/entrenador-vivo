@@ -31,6 +31,11 @@ jobs:
           grep -q "connectAll" _site/app.js
           grep -q "app.js?v=6" _site/index.html
           grep -q "__evBoot" _site/app.js
+          grep -q "Versión completa v6" _site/v6/index.html
+          grep -q "connectAll" _site/v6/app.js
+          grep -q "app.js?v=6" _site/v6/index.html
+          grep -q "__evBoot" _site/v6/app.js
+          test -f _site/v6/coach.js && test -f _site/v6/sw.js && test -f _site/v6/manifest.webmanifest && test -f _site/v6/icon.svg
           find _site -maxdepth 2 | sort
       - name: Configure Pages
         uses: actions/configure-pages@v5
