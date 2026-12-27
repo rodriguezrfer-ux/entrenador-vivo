@@ -1,22 +1,18 @@
 name: Deploy PWA to GitHub Pages
-
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'entrenador-vivo-pwa-https.zip'
+      - 'pwa/**'
       - '.github/workflows/deploy-pwa.yml'
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: pages
-  cancel-in-progress: true
-
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -26,17 +22,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Unzip PWA
+      - name: Prepare site
         run: |
           set -euo pipefail
-          mkdir -p pwa-src _site
-          unzip -o entrenador-vivo-pwa-https.zip -d pwa-src
-          INDEX=$(find pwa-src -name 'index.html' | awk '{print gsub(/\//,"/"), $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
-          if [ -z "$INDEX" ]; then echo '::error::No index.html in PWA zip'; find pwa-src | head -n 100; exit 1; fi
-          SRC=$(dirname "$INDEX")
-          echo "PWA source: $SRC"
-          cp -R "$SRC"/. _site/
-          find _site -maxdepth 3 | sort | head -n 100
+          mkdir -p _site
+          cp -R pwa/. _site/
+          grep -q "Versión completa v4" _site/index.html
+          grep -q "connectAll" _site/app.js
+          find _site -maxdepth 2 | sort
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
