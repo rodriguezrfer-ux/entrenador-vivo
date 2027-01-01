@@ -7,6 +7,7 @@ on:
       - 'pwa/**'
       - '.github/workflows/deploy-pwa.yml'
       - '.github/scripts/check-pwa-root.py'
+      - '.github/scripts/test-gps-watch.mjs'
 permissions:
   contents: read
   pages: write
@@ -29,6 +30,7 @@ jobs:
           mkdir -p _site
           cp -R pwa/. _site/
           python3 .github/scripts/check-pwa-root.py _site
+          PWA_ROOT=_site node --experimental-vm-modules --test .github/scripts/test-gps-watch.mjs
           grep -q "Versión completa v6" _site/index.html
           grep -q "connectAll" _site/app.js
           grep -q "app.js?v=6" _site/index.html

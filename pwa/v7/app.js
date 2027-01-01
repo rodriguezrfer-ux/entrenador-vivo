@@ -104,10 +104,28 @@ function onPos(p){const c=p.coords;if(c.accuracy>35)return;
  S.lastPos=pos;
  if(c.speed!=null&&c.speed>0.8)S.pace=1000/c.speed; if(c.altitude!=null&&S.alt==null)S.alt=c.altitude;
  render()}
-function startGPS(){if(!("geolocation" in navigator)){status("Sin GPS en este navegador.");return}
- navigator.geolocation.watchPosition(onPos,e=>status(`GPS: ${e.message}. Permite ubicación precisa.`),
- {enableHighAccuracy:true,maximumAge:1000,timeout:15000})}
-async function wake(){try{S.wake=await navigator.wakeLock?.request("screen")}catch{}}
+let gpsWatch=null,gpsGeneration=0,runGeneration=0;
+function stopGPS(){const id=gpsWatch;gpsWatch=null;++gpsGeneration;
+ S.lastPos=null;S.lastGainAlt=null;S.lastAlt=[];
+ if(id!==null)try{navigator.geolocation.clearWatch(id)}catch{}}
+function clearLiveGPS(){S.pace=null;S.grade=null;S.alt=null;
+ if(S.strideSrc==="derivado ritmo+cadencia"){S.stride=null;S.strideSrc=null}}
+function startGPS(){stopGPS();clearLiveGPS();
+ if(!S.running||S.demo)return;
+ if(!("geolocation" in navigator)){status("Sin GPS en este navegador.");return}
+ // Un callback puede estar en cola tras clearWatch; tampoco aceptar fixes de antes de reanudar.
+ const generation=gpsGeneration,started=S.start,active=()=>S.running&&!S.demo&&generation===gpsGeneration;
+ const fail=e=>{if(!active())return;
+  clearLiveGPS();if(e.code===1)stopGPS();
+  status(`GPS: ${e.message}. Permite ubicación precisa.`);render()};
+ try{const id=navigator.geolocation.watchPosition(p=>{if(active()&&Number.isFinite(p.timestamp)&&p.timestamp>=started)onPos(p)},fail,
+  {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+  if(active())gpsWatch=id;else navigator.geolocation.clearWatch(id)}
+ catch(e){if(active()){fail(e);stopGPS()}}}
+async function wake(){const generation=runGeneration;
+ try{const lock=await navigator.wakeLock?.request("screen");if(!lock)return;
+  if(!S.running||generation!==runGeneration){await lock.release();return}
+  const previous=S.wake;S.wake=lock;if(previous&&previous!==lock)await previous.release()}catch{}}
 function tick(){if(!S.running)return;const t=Math.floor((Date.now()-S.start)/1000)+S.elapsed;
  if(S.demo){S.fc=136+Math.round(8*Math.sin(t/180));S.cadence=168+Math.round(4*Math.sin(t/90));
   S.pace=405+Math.round(25*Math.sin(t/240));S.dist=t*2.55;S.grade=t>600&&t<900?4.2:0.4;
@@ -162,14 +180,22 @@ function render(t){
  $("painState").textContent=S.pain==null&&S.rpe==null?"Sin declarar. Usa los botones si cambia.":
   `${S.pain!=null?"dolor "+S.pain+"/10":""}${S.pain!=null&&S.rpe!=null?" · ":""}${S.rpe!=null?"esfuerzo "+S.rpe+"/10":""} (declarado por ti)`;
 }
-async function start(demo=false){
- if(S.running){S.elapsed+=Math.floor((Date.now()-S.start)/1000);S.running=false;clearInterval(S.timer);
-  $("start").textContent="Seguir";speak("Pausa. Respira, camina un poco.",8);return}
- if(!S.coach){newCoach();S.dist=0;S.elapsed=0;S.splits=[];S.lastSplitDist=0;S.lastSplitT=0;S.fcSum=0;S.fcN=0;S.fcMax=null;S.gain=0;S.loss=0;S.lastWater=0}
+function pause(announce=true){
+ if(S.running)S.elapsed+=Math.floor((Date.now()-S.start)/1000);
+ S.running=false;++runGeneration;clearInterval(S.timer);S.timer=null;stopGPS();
+ const lock=S.wake;S.wake=null;if(lock)try{lock.release().catch(()=>{})}catch{}
+ $("start").textContent="Seguir";if(announce)speak("Pausa. Respira, camina un poco.",8)}
+function start(demo=false){
+ if(S.running){pause();return}
+ if(!S.coach||S.demo!==demo){newCoach();S.dist=0;S.elapsed=0;S.splits=[];S.lastSplitDist=0;S.lastSplitT=0;S.fcSum=0;S.fcN=0;S.fcMax=null;S.gain=0;S.loss=0;S.lastWater=0;clearLiveGPS();
+  if(S.demo!==demo){S.fc=null;S.cadence=null;S.stride=null;S.strideSrc=null;S.pain=null;S.rpe=null}}
  S.demo=demo;S.running=true;S.start=Date.now();$("start").textContent="Pausar";
- await wake();if(!demo)startGPS();
- tick();S.timer=setInterval(tick,1000);
- status(demo?"Demo en marcha: datos simulados, voz real.":"En marcha. Pantalla abierta, un oído libre.")}
+ const generation=++runGeneration;
+ status(demo?"Demo en marcha: datos simulados, voz real.":"En marcha. Pantalla abierta, un oído libre.");
+ if(demo)stopGPS();else startGPS();
+ tick();S.timer=setInterval(()=>{if(generation===runGeneration)tick()},1000);
+ wake()}
+addEventListener("pagehide",()=>{if(S.running)pause(false);else stopGPS()});
 $("start").onclick=()=>start(false);
 $("demo").onclick=()=>start(true);
 $("pain").onclick=()=>{const pain=Number(prompt("Dolor 0-10. Si es pecho, mareo o falta de aire escribe 10.","7"));
